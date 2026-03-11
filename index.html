@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XO ARENA — Tic-Tac-Toe</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --neon-x: #ff2d78;
+    --neon-o: #00f0ff;
+    --bg-dark: #060612;
+    --bg-panel: #0d0d2b;
+    --grid-line: rgba(255,255,255,0.07);
+    --gold: #ffd700;
+    --text: #e8e8ff;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg-dark);
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    cursor: crosshair;
+  }
+
+  /* ── BACKGROUND GRID ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,240,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,240,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── SCANLINES ── */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.15) 2px,
+      rgba(0,0,0,0.15) 4px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .screen {
+    position: relative;
+    z-index: 1;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 20px;
+    animation: fadeIn 0.6s ease;
+  }
+  .screen.active { display: flex; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ══════════════════════════
+     LOGIN SCREEN
+  ══════════════════════════ */
+  .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: clamp(3rem, 10vw, 7rem);
+    letter-spacing: 0.1em;
+    line-height: 1;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .logo span:first-child { color: var(--neon-x); text-shadow: 0 0 30px var(--neon-x), 0 0 60px var(--neon-x); }
+  .logo span:last-child  { color: var(--neon-o); text-shadow: 0 0 30px var(--neon-o), 0 0 60px var(--neon-o); }
+
+  .tagline {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(1rem, 3vw, 1.6rem);
+    letter-spacing: 0.4em;
+    color: rgba(255,255,255,0.35);
+    margin-bottom: 50px;
+  }
+
+  .login-card {
+    background: linear-gradient(135deg, rgba(255,45,120,0.06), rgba(0,240,255,0.06));
+    border: 1px solid rgba(0,240,255,0.2);
+    border-radius: 4px;
+    padding: 40px 48px;
+    width: 100%;
+    max-width: 440px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 0 60px rgba(0,240,255,0.08), inset 0 1px 0 rgba(255,255,255,0.05);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .login-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--neon-x), var(--neon-o));
+  }
+
+  .player-label {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    margin-bottom: 8px;
+    opacity: 0.6;
+    text-transform: uppercase;
+  }
+  .player-label.p1 { color: var(--neon-x); }
+  .player-label.p2 { color: var(--neon-o); }
+
+  .input-group {
+    margin-bottom: 20px;
+    position: relative;
+  }
+
+  .input-group input {
+    width: 100%;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 3px;
+    padding: 14px 16px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1rem;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .input-group.p1 input:focus {
+    border-color: var(--neon-x);
+    box-shadow: 0 0 16px rgba(255,45,120,0.25);
+  }
+  .input-group.p2 input:focus {
+    border-color: var(--neon-o);
+    box-shadow: 0 0 16px rgba(0,240,255,0.25);
+  }
+
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 24px 0;
+  }
+  .divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(255,255,255,0.08);
+  }
+  .divider span {
+    font-size: 0.7rem;
+    letter-spacing: 0.3em;
+    opacity: 0.3;
+  }
+
+  .btn-start {
+    width: 100%;
+    padding: 16px;
+    background: transparent;
+    border: 2px solid;
+    border-image: linear-gradient(90deg, var(--neon-x), var(--neon-o)) 1;
+    color: var(--text);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s;
+    text-transform: uppercase;
+  }
+  .btn-start::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, var(--neon-x), var(--neon-o));
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .btn-start:hover::before { opacity: 0.15; }
+  .btn-start:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,240,255,0.2); }
+  .btn-start:active { transform: translateY(0); }
+  .btn-start span { position: relative; z-index: 1; }
+
+  /* ══════════════════════════
+     GAME SCREEN
+  ══════════════════════════ */
+  .game-header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+
+  .game-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.8rem;
+    font-weight: 900;
+    letter-spacing: 0.2em;
+    background: linear-gradient(90deg, var(--neon-x), var(--neon-o));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 24px;
+  }
+
+  .score-board {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    justify-content: center;
+  }
+
+  .player-card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid;
+    border-radius: 4px;
+    padding: 12px 24px;
+    text-align: center;
+    min-width: 130px;
+    transition: all 0.4s;
+    position: relative;
+  }
+  .player-card.p1 { border-color: rgba(255,45,120,0.3); }
+  .player-card.p2 { border-color: rgba(0,240,255,0.3); }
+  .player-card.active.p1 {
+    border-color: var(--neon-x);
+    box-shadow: 0 0 20px rgba(255,45,120,0.3), inset 0 0 20px rgba(255,45,120,0.05);
+  }
+  .player-card.active.p2 {
+    border-color: var(--neon-o);
+    box-shadow: 0 0 20px rgba(0,240,255,0.3), inset 0 0 20px rgba(0,240,255,0.05);
+  }
+  .player-card .p-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 110px;
+  }
+  .player-card.p1 .p-name { color: var(--neon-x); }
+  .player-card.p2 .p-name { color: var(--neon-o); }
+  .player-card .p-symbol {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem;
+    line-height: 1;
+  }
+  .player-card.p1 .p-symbol { color: var(--neon-x); text-shadow: 0 0 12px var(--neon-x); }
+  .player-card.p2 .p-symbol { color: var(--neon-o); text-shadow: 0 0 12px var(--neon-o); }
+  .player-card .p-score {
+    font-size: 0.75rem;
+    opacity: 0.5;
+    margin-top: 4px;
+  }
+
+  .vs-badge {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.5rem;
+    color: rgba(255,255,255,0.15);
+    letter-spacing: 0.1em;
+  }
+
+  /* TURN INDICATOR */
+  .turn-indicator {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.3em;
+    margin-top: 16px;
+    opacity: 0.7;
+    min-height: 20px;
+    transition: color 0.3s;
+  }
+
+  /* THE BOARD */
+  .board-wrap {
+    position: relative;
+  }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+    width: min(360px, 90vw);
+    height: min(360px, 90vw);
+    position: relative;
+  }
+
+  .board::before, .board::after {
+    content: '';
+    position: absolute;
+    background: rgba(255,255,255,0.12);
+    border-radius: 2px;
+  }
+
+  /* Vertical lines */
+  .board-lines {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .board-lines::before, .board-lines::after {
+    content: '';
+    position: absolute;
+    background: linear-gradient(180deg, rgba(0,240,255,0.15), rgba(255,45,120,0.15));
+    border-radius: 2px;
+    top: 5%;
+    bottom: 5%;
+    width: 2px;
+  }
+  .board-lines::before { left: 33.33%; }
+  .board-lines::after  { left: 66.66%; }
+  .board-lines .h1, .board-lines .h2 {
+    position: absolute;
+    left: 5%;
+    right: 5%;
+    height: 2px;
+    background: linear-gradient(90deg, rgba(255,45,120,0.15), rgba(0,240,255,0.15));
+    border-radius: 2px;
+  }
+  .board-lines .h1 { top: 33.33%; }
+  .board-lines .h2 { top: 66.66%; }
+
+  .cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(3rem, 12vw, 5.5rem);
+    position: relative;
+    transition: background 0.2s;
+    user-select: none;
+    z-index: 2;
+  }
+  .cell:hover:not(.taken) {
+    background: rgba(255,255,255,0.03);
+  }
+  .cell .mark {
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1), opacity 0.2s;
+    transform: scale(0);
+    opacity: 0;
+    position: relative;
+    z-index: 1;
+  }
+  .cell .mark.show {
+    transform: scale(1);
+    opacity: 1;
+  }
+  .cell .mark.x {
+    color: var(--neon-x);
+    text-shadow: 0 0 20px var(--neon-x), 0 0 40px rgba(255,45,120,0.5);
+  }
+  .cell .mark.o {
+    color: var(--neon-o);
+    text-shadow: 0 0 20px var(--neon-o), 0 0 40px rgba(0,240,255,0.5);
+  }
+
+  /* WIN LINE */
+  .win-line {
+    position: absolute;
+    background: linear-gradient(90deg, var(--neon-x), var(--neon-o));
+    border-radius: 4px;
+    z-index: 10;
+    opacity: 0;
+    transition: opacity 0.4s, transform 0.4s;
+    pointer-events: none;
+    box-shadow: 0 0 20px rgba(255, 200, 0, 0.6);
+  }
+  .win-line.show { opacity: 1; }
+
+  /* CONTROLS */
+  .controls {
+    display: flex;
+    gap: 12px;
+    margin-top: 28px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .btn {
+    padding: 10px 24px;
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 3px;
+    color: rgba(255,255,255,0.6);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    transition: all 0.3s;
+  }
+  .btn:hover {
+    border-color: rgba(255,255,255,0.4);
+    color: white;
+    background: rgba(255,255,255,0.05);
+  }
+  .btn.primary {
+    border-color: var(--neon-o);
+    color: var(--neon-o);
+  }
+  .btn.primary:hover {
+    background: rgba(0,240,255,0.1);
+    box-shadow: 0 0 16px rgba(0,240,255,0.2);
+  }
+
+  /* ══════════════════════════
+     WIN OVERLAY
+  ══════════════════════════ */
+  .win-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(8px);
+    flex-direction: column;
+  }
+  .win-overlay.show {
+    display: flex;
+    animation: overlayIn 0.5s ease;
+  }
+
+  @keyframes overlayIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  .win-box {
+    text-align: center;
+    padding: 50px 60px;
+    border-radius: 6px;
+    position: relative;
+    max-width: 500px;
+    width: 90%;
+    animation: boxPop 0.6s cubic-bezier(0.34,1.56,0.64,1) 0.2s both;
+  }
+  .win-box.p1-win {
+    background: linear-gradient(135deg, rgba(255,45,120,0.12), rgba(255,45,120,0.03));
+    border: 1px solid rgba(255,45,120,0.4);
+    box-shadow: 0 0 80px rgba(255,45,120,0.2);
+  }
+  .win-box.p2-win {
+    background: linear-gradient(135deg, rgba(0,240,255,0.12), rgba(0,240,255,0.03));
+    border: 1px solid rgba(0,240,255,0.4);
+    box-shadow: 0 0 80px rgba(0,240,255,0.2);
+  }
+  .win-box.draw-win {
+    background: linear-gradient(135deg, rgba(255,215,0,0.08), transparent);
+    border: 1px solid rgba(255,215,0,0.3);
+    box-shadow: 0 0 80px rgba(255,215,0,0.1);
+  }
+
+  @keyframes boxPop {
+    from { transform: scale(0.5) translateY(30px); opacity: 0; }
+    to   { transform: scale(1) translateY(0); opacity: 1; }
+  }
+
+  .win-tag {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.75rem;
+    letter-spacing: 0.4em;
+    opacity: 0.6;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+
+  .win-symbol {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 8rem;
+    line-height: 1;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  .p1-win .win-symbol {
+    color: var(--neon-x);
+    text-shadow: 0 0 40px var(--neon-x), 0 0 80px var(--neon-x);
+  }
+  .p2-win .win-symbol {
+    color: var(--neon-o);
+    text-shadow: 0 0 40px var(--neon-o), 0 0 80px var(--neon-o);
+  }
+  .draw-win .win-symbol {
+    color: var(--gold);
+    text-shadow: 0 0 40px var(--gold);
+    font-size: 5rem;
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50%       { transform: scale(1.08); }
+  }
+
+  .win-player-name {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: clamp(1.8rem, 6vw, 3rem);
+    letter-spacing: 0.05em;
+    margin: 8px 0 4px;
+  }
+  .p1-win .win-player-name { color: var(--neon-x); }
+  .p2-win .win-player-name { color: var(--neon-o); }
+  .draw-win .win-player-name { color: var(--gold); }
+
+  .win-sub {
+    font-size: 0.9rem;
+    opacity: 0.5;
+    letter-spacing: 0.2em;
+    margin-bottom: 36px;
+  }
+
+  .win-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .btn-rematch {
+    padding: 14px 36px;
+    background: transparent;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.8rem;
+    letter-spacing: 0.25em;
+    cursor: pointer;
+    transition: all 0.3s;
+    border-radius: 3px;
+    text-transform: uppercase;
+  }
+  .p1-win .btn-rematch, .draw-win .btn-rematch {
+    border: 2px solid var(--neon-x);
+    color: var(--neon-x);
+  }
+  .p2-win .btn-rematch {
+    border: 2px solid var(--neon-o);
+    color: var(--neon-o);
+  }
+  .btn-rematch:hover { transform: translateY(-3px); }
+  .p1-win .btn-rematch:hover, .draw-win .btn-rematch:hover {
+    background: rgba(255,45,120,0.15);
+    box-shadow: 0 8px 24px rgba(255,45,120,0.3);
+  }
+  .p2-win .btn-rematch:hover {
+    background: rgba(0,240,255,0.15);
+    box-shadow: 0 8px 24px rgba(0,240,255,0.3);
+  }
+
+  .btn-menu {
+    padding: 14px 36px;
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.2);
+    color: rgba(255,255,255,0.5);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.3s;
+    border-radius: 3px;
+  }
+  .btn-menu:hover {
+    border-color: rgba(255,255,255,0.5);
+    color: white;
+    background: rgba(255,255,255,0.05);
+  }
+
+  /* PARTICLES */
+  .particles {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 101;
+    overflow: hidden;
+    display: none;
+  }
+  .particles.show { display: block; }
+
+  .particle {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    animation: particleFly 1.5s ease-out forwards;
+  }
+  @keyframes particleFly {
+    0%   { transform: translate(0,0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+  }
+
+  /* ACTIVE MARKER */
+  .active-dot {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .player-card.active .active-dot { opacity: 1; }
+  .player-card.p1 .active-dot { background: var(--neon-x); box-shadow: 0 0 6px var(--neon-x); }
+  .player-card.p2 .active-dot { background: var(--neon-o); box-shadow: 0 0 6px var(--neon-o); }
+
+  /* error msg */
+  .error-msg {
+    color: var(--neon-x);
+    font-size: 0.78rem;
+    letter-spacing: 0.1em;
+    min-height: 18px;
+    margin-top: -12px;
+    margin-bottom: 12px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .error-msg.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- ══ LOGIN SCREEN ══ -->
+<div class="screen active" id="loginScreen">
+  <div class="logo">
+    <span>X</span><span>O</span>
+  </div>
+  <div class="tagline">WELCOME TO DHANUSH GAME</div>
+
+  <div class="login-card">
+    <div class="input-group p1">
+      <div class="player-label p1">// PLAYER 1 — X</div>
+      <input type="text" id="p1Name" placeholder="Enter name..." maxlength="14" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="input-group p2">
+      <div class="player-label p2">// PLAYER 2 — O</div>
+      <input type="text" id="p2Name" placeholder="Enter name..." maxlength="14" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="error-msg" id="errMsg">Both players must enter a name.</div>
+
+    <button class="btn-start" onclick="startGame()">
+      <span>⚡ LAUNCH GAME</span>
+    </button>
+  </div>
+</div>
+
+<!-- ══ GAME SCREEN ══ -->
+<div class="screen" id="gameScreen">
+  <div class="game-header">
+    <div class="game-title">XO GAME</div>
+    <div class="score-board">
+      <div class="player-card p1 active" id="card1">
+        <div class="p-name" id="displayP1">P1</div>
+        <div class="p-symbol">X</div>
+        <div class="p-score">WINS: <span id="score1">0</span></div>
+        <div class="active-dot"></div>
+      </div>
+      <div class="vs-badge">VS</div>
+      <div class="player-card p2" id="card2">
+        <div class="p-name" id="displayP2">P2</div>
+        <div class="p-symbol">O</div>
+        <div class="p-score">WINS: <span id="score2">0</span></div>
+        <div class="active-dot"></div>
+      </div>
+    </div>
+    <div class="turn-indicator" id="turnIndicator"></div>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" id="board">
+      <div class="board-lines">
+        <div class="h1"></div>
+        <div class="h2"></div>
+      </div>
+      <!-- 9 cells -->
+      <div class="cell" onclick="play(0)"><span class="mark" id="c0"></span></div>
+      <div class="cell" onclick="play(1)"><span class="mark" id="c1"></span></div>
+      <div class="cell" onclick="play(2)"><span class="mark" id="c2"></span></div>
+      <div class="cell" onclick="play(3)"><span class="mark" id="c3"></span></div>
+      <div class="cell" onclick="play(4)"><span class="mark" id="c4"></span></div>
+      <div class="cell" onclick="play(5)"><span class="mark" id="c5"></span></div>
+      <div class="cell" onclick="play(6)"><span class="mark" id="c6"></span></div>
+      <div class="cell" onclick="play(7)"><span class="mark" id="c7"></span></div>
+      <div class="cell" onclick="play(8)"><span class="mark" id="c8"></span></div>
+      <div class="win-line" id="winLine"></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn primary" onclick="resetBoard()">↺ NEW ROUND</button>
+    <button class="btn" onclick="goToMenu()">⌂ MENU</button>
+  </div>
+</div>
+
+<!-- ══ WIN OVERLAY ══ -->
+<div class="win-overlay" id="winOverlay">
+  <div class="win-box" id="winBox">
+    <div class="win-tag" id="winTag">VICTORY</div>
+    <div class="win-symbol" id="winSymbol">X</div>
+    <div class="win-player-name" id="winPlayerName">PLAYER 1</div>
+    <div class="win-sub" id="winSub">WINS THE ROUND!</div>
+    <div class="win-actions">
+      <button class="btn-rematch" onclick="resetBoard()">⚡ REMATCH</button>
+      <button class="btn-menu" onclick="goToMenu()">⌂ MENU</button>
+    </div>
+  </div>
+</div>
+
+<!-- PARTICLES -->
+<div class="particles" id="particles"></div>
+
+<script>
+  // ── STATE ──
+  let p1 = '', p2 = '';
+  let scores = [0, 0];
+  let board = Array(9).fill('');
+  let current = 'X';
+  let gameOver = false;
+
+  const WINS = [
+    [0,1,2],[3,4,5],[6,7,8], // rows
+    [0,3,6],[1,4,7],[2,5,8], // cols
+    [0,4,8],[2,4,6]          // diags
+  ];
+
+  function startGame() {
+    const n1 = document.getElementById('p1Name').value.trim();
+    const n2 = document.getElementById('p2Name').value.trim();
+    const err = document.getElementById('errMsg');
+
+    if (!n1 || !n2) {
+      err.classList.add('show');
+      setTimeout(() => err.classList.remove('show'), 3000);
+      return;
+    }
+    p1 = n1.toUpperCase();
+    p2 = n2.toUpperCase();
+    document.getElementById('displayP1').textContent = p1;
+    document.getElementById('displayP2').textContent = p2;
+    scores = [0, 0];
+    document.getElementById('score1').textContent = 0;
+    document.getElementById('score2').textContent = 0;
+
+    showScreen('gameScreen');
+    resetBoard();
+  }
+
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function resetBoard() {
+    board = Array(9).fill('');
+    current = 'X';
+    gameOver = false;
+
+    for (let i = 0; i < 9; i++) {
+      const m = document.getElementById('c' + i);
+      m.className = 'mark';
+      m.textContent = '';
+      m.closest('.cell').classList.remove('taken');
+    }
+
+    document.getElementById('winLine').className = 'win-line';
+    document.getElementById('winOverlay').classList.remove('show');
+    document.getElementById('particles').classList.remove('show');
+
+    updateTurn();
+  }
+
+  function updateTurn() {
+    const name = current === 'X' ? p1 : p2;
+    const color = current === 'X' ? '#ff2d78' : '#00f0ff';
+    const ti = document.getElementById('turnIndicator');
+    ti.textContent = `— ${name}'s TURN —`;
+    ti.style.color = color;
+
+    document.getElementById('card1').classList.toggle('active', current === 'X');
+    document.getElementById('card2').classList.toggle('active', current === 'O');
+  }
+
+  function play(i) {
+    if (gameOver || board[i]) return;
+    board[i] = current;
+
+    const m = document.getElementById('c' + i);
+    m.textContent = current;
+    m.className = 'mark ' + current.toLowerCase() + ' show';
+    m.closest('.cell').classList.add('taken');
+
+    const win = checkWin();
+    if (win) {
+      gameOver = true;
+      drawWinLine(win);
+      setTimeout(() => showWin(current), 700);
+    } else if (board.every(Boolean)) {
+      gameOver = true;
+      setTimeout(() => showDraw(), 400);
+    } else {
+      current = current === 'X' ? 'O' : 'X';
+      updateTurn();
+    }
+  }
+
+  function checkWin() {
+    for (const combo of WINS) {
+      const [a, b, c] = combo;
+      if (board[a] && board[a] === board[b] && board[a] === board[c]) return combo;
+    }
+    return null;
+  }
+
+  function drawWinLine(combo) {
+    const boardEl = document.getElementById('board');
+    const bRect = boardEl.getBoundingClientRect();
+    const cells = boardEl.querySelectorAll('.cell');
+
+    const getCenter = (i) => {
+      const r = cells[i].getBoundingClientRect();
+      return {
+        x: r.left - bRect.left + r.width / 2,
+        y: r.top - bRect.top + r.height / 2
+      };
+    };
+
+    const a = getCenter(combo[0]);
+    const b = getCenter(combo[2]);
+
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+
+    const line = document.getElementById('winLine');
+    line.style.width = len + 'px';
+    line.style.height = '4px';
+    line.style.left = a.x + 'px';
+    line.style.top = (a.y - 2) + 'px';
+    line.style.transformOrigin = '0 50%';
+    line.style.transform = `rotate(${angle}deg)`;
+    line.classList.add('show');
+  }
+
+  function showWin(who) {
+    const isP1 = who === 'X';
+    const name = isP1 ? p1 : p2;
+    const idx = isP1 ? 0 : 1;
+    scores[idx]++;
+    document.getElementById('score' + (idx+1)).textContent = scores[idx];
+
+    const box = document.getElementById('winBox');
+    box.className = 'win-box ' + (isP1 ? 'p1-win' : 'p2-win');
+    document.getElementById('winTag').textContent = '🏆 VICTORY';
+    document.getElementById('winSymbol').textContent = who;
+    document.getElementById('winPlayerName').textContent = name;
+    document.getElementById('winSub').textContent = 'WINS THE ROUND!';
+
+    document.getElementById('winOverlay').classList.add('show');
+    spawnParticles(isP1 ? '#ff2d78' : '#00f0ff');
+  }
+
+  function showDraw() {
+    const box = document.getElementById('winBox');
+    box.className = 'win-box draw-win';
+    document.getElementById('winTag').textContent = '⚖ DRAW';
+    document.getElementById('winSymbol').textContent = 'XO';
+    document.getElementById('winPlayerName').textContent = 'NO WINNER';
+    document.getElementById('winSub').textContent = 'IT\'S A DRAW!';
+    document.getElementById('winOverlay').classList.add('show');
+    spawnParticles('#ffd700');
+  }
+
+  function spawnParticles(color) {
+    const container = document.getElementById('particles');
+    container.innerHTML = '';
+    container.classList.add('show');
+    const cx = window.innerWidth / 2;
+    const cy = window.innerHeight / 2;
+    for (let i = 0; i < 60; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 200 + Math.random() * 300;
+      p.style.cssText = `
+        left:${cx}px; top:${cy}px;
+        background:${color};
+        --tx:${Math.cos(angle)*dist}px;
+        --ty:${Math.sin(angle)*dist}px;
+        animation-delay:${Math.random()*0.3}s;
+        opacity:${0.6+Math.random()*0.4};
+        width:${4+Math.random()*6}px;
+        height:${4+Math.random()*6}px;
+      `;
+      container.appendChild(p);
+    }
+    setTimeout(() => container.classList.remove('show'), 2000);
+  }
+
+  function goToMenu() {
+    document.getElementById('winOverlay').classList.remove('show');
+    document.getElementById('particles').classList.remove('show');
+    document.getElementById('p1Name').value = '';
+    document.getElementById('p2Name').value = '';
+    showScreen('loginScreen');
+  }
+
+  // Enter key on login
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && document.getElementById('loginScreen').classList.contains('active')) {
+      startGame();
+    }
+  });
+</script>
+</body>
+</html>
